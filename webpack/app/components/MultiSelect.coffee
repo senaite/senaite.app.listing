@@ -74,13 +74,16 @@ class MultiSelect extends React.Component
     props_options.map (option, index) =>
       value = option.ResultValue
       title = option.ResultText
+      className = null
       # Native select controls do not support the placeholder attribute. Use
       # the empty option for the still-unselected value as its prompt.
-      if value == "" and not title
-        title = @props.placeholder or ""
+      if @props.placeholder and value == "" and not title
+        title = @props.placeholder
+        className = "placeholder-option"
       description = option.ResultDescription
       <option key={"#{@props.name}-#{value || index}"}
               description={description}
+              className={className}
               value={value}>
         {title}
       </option>
@@ -133,6 +136,11 @@ class MultiSelect extends React.Component
     for selected_value in values
       console.log "MultiSelect::build_selectors:value='#{selected_value}'"
       excluded = excluded_values.filter (value) -> value isnt selected_value
+      # grey out the placeholder of the empty selector, so that it does not
+      # look like a choice
+      css = [@props.className]
+      css.push("placeholder-shown") if @props.placeholder and not selected_value
+      className = css.filter((name) -> name).join(" ")
       selectors.push(
         <li key={selected_value}>
           <select value={selected_value}
@@ -141,7 +149,7 @@ class MultiSelect extends React.Component
                   title={@props.help or @props.title}
                   onChange={@props.onChange or @on_change}
                   column_key={@props.column_key}
-                  className={@props.className}
+                  className={className}
                   {...@props.attrs}>
             {@build_options(excluded)}
           </select>
