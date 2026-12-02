@@ -1,6 +1,7 @@
 2.7.0 (unreleased)
 ------------------
 
+- #186 Add placeholders to interim result variable controls
 - #187 Load with three cells of the SENAITE logo hexagon
 - #184 Extend senaite.core's buildout.base.cfg and drop the unused Travis config
 - #185 Allow to display custom transitions with no items selected

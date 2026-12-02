@@ -331,6 +331,24 @@
     padding: 0;
     margin: 0;
 }
+.ajax-contents-table .field-placeholder {
+    display: block;
+    padding: 4px 6px;
+    color: #6c757d;
+    font-size: 0.875em;
+}
+/* A select showing its placeholder (the field title in the empty option) is
+   greyed out like the placeholder of an input, so that it does not look like
+   a choice. The choices of the open list keep their normal style */
+.ajax-contents-table select.placeholder-shown,
+.ajax-contents-table select option.placeholder-option {
+    color: #6c757d;
+    font-style: italic;
+}
+.ajax-contents-table select.placeholder-shown option:not(.placeholder-option) {
+    color: #212529;
+    font-style: normal;
+}
 .ajax-contents-table tr td div.multichoice li {
     padding: 6px;
 }
