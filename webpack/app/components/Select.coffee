@@ -175,15 +175,44 @@ class Select extends React.Component
     @props.options.map (option, index) =>
       value = option.ResultValue
       title = option.ResultText
+      className = null
+      # Native select controls do not support the placeholder attribute. Use
+      # the existing empty option as its visible equivalent instead.
+      if @is_placeholder_option(option)
+        title = @props.placeholder
+        className = "placeholder-option"
       description = option.ResultDescription
       <option key={"#{@props.name}-#{value || index}"}
               title={description}
+              className={className}
               value={value}>
         {title}
       </option>
 
+  ###*
+   * Checks if the option is the empty one that shows the placeholder
+  ###
+  is_placeholder_option: (option={}) ->
+    return no unless @props.placeholder
+    return option.ResultValue == "" and not option.ResultText
+
+  ###*
+   * Checks if the select shows the placeholder, i.e. its value is empty and
+   * the empty option shows the placeholder
+  ###
+  shows_placeholder: ->
+    return no if "" + (@state.value ? "")
+    for option in @get_options()
+      return yes if @is_placeholder_option(option)
+    return no
+
   render: ->
     show_other = @is_manual_entry_value(@state.value)
+
+    # grey out the placeholder, so that it does not look like a choice
+    css = [@props.className]
+    css.push("placeholder-shown") if @shows_placeholder()
+    className = css.filter((name) -> name).join(" ")
 
     <span className={@props.field_css or "form-group"}>
       {@props.before and <span className={@props.before_css or "before_field"} dangerouslySetInnerHTML={{__html: @props.before}}></span>}
@@ -197,7 +226,7 @@ class Select extends React.Component
               onBlur={@props.onBlur or @on_blur}
               onChange={@props.onChange or @on_change}
               required={@props.required}
-              className={@props.className}
+              className={className}
               tabIndex={@props.tabIndex}
               {...@props.attrs}>
         {@build_options()}
@@ -209,6 +238,7 @@ class Select extends React.Component
                value={@state.other_value}
                column_key={@props.column_key}
                disabled={@props.disabled}
+               placeholder={@props.placeholder}
                onBlur={@on_other_blur}
                onChange={@on_other_change}
                className={(@props.className or "form-control form-control-sm") + " mt-1 result-other-input"}
