@@ -891,7 +891,18 @@ class ListingController extends React.Component
     # merged config so downstream consumers (e.g. TableTransposedCell)
     # can still look columns up by key.
     stored = read_column_config @get_storage_id()
-    return merge_column_config stored, @_columns_in_review_state_order()
+    config = merge_column_config stored, @_columns_in_review_state_order()
+
+    # Analyses listing only: JS objects put integer-like keys first, so
+    # restore the server-defined order unless the user has a saved layout.
+    return config unless @listing_identifier is "Analysis-table_lab_analyses"
+    return config if stored? and stored.length > 0
+
+    allowed = @get_allowed_column_keys()
+    rank = (key) ->
+      idx = allowed.indexOf key
+      if idx < 0 then allowed.length else idx
+    return config.slice().sort (a, b) -> rank(a.key) - rank(b.key)
 
   ###*
    * Live server columns, reordered to follow the active review_state's
