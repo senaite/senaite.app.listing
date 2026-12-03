@@ -15,14 +15,27 @@ class RemarksField extends React.Component
     # Bind events to local context
     @on_blur = @on_blur.bind @
     @on_change = @on_change.bind @
+    # remember if the UID was expanded to detect toggles (the listing mutates
+    # the `expanded_remarks` array in place, so we can not compare arrays)
+    @was_expanded = @is_expanded(props)
     @state =
       value: props.value
+      visible: @was_expanded or (props.value or "").length > 0
+
+  is_expanded: (props) ->
+    props.uid in (props.expanded_remarks or [])
 
   componentDidUpdate: (prevProps) ->
-    console.info "RemarksField::componentDidUpdate"
     if @props.value isnt prevProps.value
       @setState
         value: @props.value
+
+    # the remarks button was clicked -> toggle the visibility
+    expanded = @is_expanded(@props)
+    if expanded isnt @was_expanded
+      @was_expanded = expanded
+      @setState (state) ->
+        visible: not state.visible
 
   ###*
    * Event handler when the mouse left the textarea
@@ -88,15 +101,10 @@ class RemarksField extends React.Component
 
   ###*
    * Compute the inline CSS style for the field
-   * @param uid {string} UID of the folderitem
-   * @param expanded_remarks {array} list of expanded remarks fields
   ###
   get_style: ->
-    uid = @props.uid
-    # show if the remarks are expanded or if a remark is set
-    show = uid in @props.expanded_remarks or @props.value.length > 0
     style =
-      display: if show then "block" else "none"
+      display: if @state.visible then "block" else "none"
     return style
 
   ###*
