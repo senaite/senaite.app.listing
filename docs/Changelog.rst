@@ -1,6 +1,7 @@
 2.7.0 (unreleased)
 ------------------
 
+- #189 Keep column order for numeric interim keywords
 - #188 Fix remarks of rows with a remark text can not be collapsed
 - #186 Add placeholders to interim result variable controls
 - #187 Load with three cells of the SENAITE logo hexagon

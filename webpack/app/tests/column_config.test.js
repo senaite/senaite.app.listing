@@ -77,9 +77,6 @@ describe("merge_column_config", () => {
   })
 
   it("anchors a new key to its neighbour even when the user reordered", () => {
-    // User moved "Unit" ahead of "Result". A new server column "growth"
-    // sits after "Service" server-side, so it anchors there regardless
-    // of the user's custom arrangement of the other columns.
     const stored = [
       { key: "Service", toggle: true },
       { key: "Unit", toggle: true },
@@ -92,7 +89,6 @@ describe("merge_column_config", () => {
   })
 
   it("drops stored entries whose keys no longer exist server-side", () => {
-    // Simulates an add-on package that removed column "B".
     const stored = [
       { key: "A", toggle: true },
       { key: "B", toggle: true },
@@ -143,30 +139,82 @@ describe("merge_column_config", () => {
     expect(visibility_from(merged).A).toBe(true)
   })
 
-  it("honors server default toggle when columns dict is passed", () => {
-    // Server marks B hidden by default; with no stored config we
-    // must respect that and not blindly default to visible.
-    const server_columns = {
+  it("honors server default toggle from the defaults argument", () => {
+    const defaults = {
       A: { toggle: true },
       B: { toggle: false },
       C: {},                   // missing toggle → visible
     }
-    const merged = merge_column_config([], server_columns)
+    const merged = merge_column_config([], ["A", "B", "C"], null, defaults)
     expect(visibility_from(merged)).toEqual({
       A: true, B: false, C: true,
     })
   })
 
   it("stored toggle still wins over server default", () => {
-    // User has explicitly shown B; the server default (hidden) must
-    // not clobber that on subsequent loads.
     const stored = [{ key: "B", toggle: true }]
-    const server_columns = {
-      A: { toggle: true },
-      B: { toggle: false },
-    }
-    const merged = merge_column_config(stored, server_columns)
+    const defaults = { A: { toggle: true }, B: { toggle: false } }
+    const merged = merge_column_config(stored, ["A", "B"], null, defaults)
     expect(visibility_from(merged)).toEqual({ A: true, B: true })
+  })
+
+  describe("integer-like keys (interim keyword \"1\")", () => {
+    // Plain objects iterate "1" first, whatever the insertion order.
+    const defaults = { Analysis: {}, CPM: {}, "1": {}, Result: {} }
+    const server = ["Analysis", "CPM", "1", "Result"]
+
+    it("sanity check: an object would put \"1\" first", () => {
+      expect(Object.keys(defaults)[0]).toBe("1")
+    })
+
+    it("keeps the server order when nothing is stored", () => {
+      const merged = merge_column_config([], server, null, defaults)
+      expect(keys_from(merged)).toEqual(server)
+    })
+
+    it("inserts \"1\" after its neighbour when a layout is stored", () => {
+      // user hid CPM once; "1" is new for this stored layout
+      const stored = [
+        { key: "Analysis", toggle: true },
+        { key: "CPM", toggle: false },
+        { key: "Result", toggle: true },
+      ]
+      const merged = merge_column_config(stored, server, null, defaults)
+      expect(keys_from(merged)).toEqual(server)
+      expect(visibility_from(merged)).toEqual(
+        { Analysis: true, CPM: false, "1": true, Result: true })
+    })
+
+    it("anchors \"1\" to its neighbour in a reordered layout", () => {
+      const stored = [
+        { key: "Result", toggle: true },
+        { key: "Analysis", toggle: true },
+        { key: "CPM", toggle: true },
+      ]
+      const merged = merge_column_config(stored, server, null, defaults)
+      expect(keys_from(merged)).toEqual(["Result", "Analysis", "CPM", "1"])
+    })
+
+    it("keeps several numeric keys in server order", () => {
+      const stored = [
+        { key: "Analysis", toggle: true },
+        { key: "Result", toggle: true },
+      ]
+      const merged = merge_column_config(
+        stored, ["Analysis", "1", "2", "Result"])
+      expect(keys_from(merged)).toEqual(["Analysis", "1", "2", "Result"])
+    })
+
+    it("preserves the position and visibility of an already stored \"1\"", () => {
+      const stored = [
+        { key: "Analysis", toggle: true },
+        { key: "1", toggle: false },
+        { key: "Result", toggle: true },
+      ]
+      const merged = merge_column_config(stored, server)
+      expect(keys_from(merged)).toEqual(["Analysis", "CPM", "1", "Result"])
+      expect(visibility_from(merged)["1"]).toBe(false)
+    })
   })
 })
 

@@ -95,26 +95,31 @@ export function clear_column_config(storage_id) {
  * Stored entries always win for keys already in the stored config —
  * the user has expressed a preference and we respect it.
  *
- * @param {Array}         stored         Stored config `[{key, toggle}]`
- * @param {Array|Object}  server_columns Keys or `{key: column}` dict
- * @param {Array=}        allowed_keys   Optional review_state-allowed keys
+ * @param {Array}         stored        Stored config `[{key, toggle}]`
+ * @param {Array<string>} ordered_keys  Server column keys in display order.
+ *                                      Must be an array: object keys would
+ *                                      reorder integer-like keys ("1").
+ * @param {Array=}        allowed_keys  Optional review_state-allowed keys
+ * @param {Object=}       defaults      Optional `{key: column}` dict, only
+ *                                      used for the default `toggle`
  * @returns {Array} merged config `[{key, toggle}]`
  */
-export function merge_column_config(stored, server_columns, allowed_keys) {
+export function merge_column_config(
+  stored, ordered_keys, allowed_keys, defaults) {
   stored = Array.isArray(stored) ? stored : [];
 
-  let server_keys;
-  let server_defaults;
-  if (Array.isArray(server_columns)) {
-    server_keys = server_columns;
-    server_defaults = null;
-  } else if (server_columns && typeof server_columns === "object") {
-    server_keys = Object.keys(server_columns);
-    server_defaults = server_columns;
-  } else {
-    server_keys = [];
-    server_defaults = null;
+  // server keys: valid strings, unique, in the given order
+  const server_keys = [];
+  const server_set = new Set();
+  for (const key of (Array.isArray(ordered_keys) ? ordered_keys : [])) {
+    if (typeof key !== "string" || server_set.has(key)) continue;
+    server_set.add(key);
+    server_keys.push(key);
   }
+
+  const server_defaults = (defaults && typeof defaults === "object")
+    ? defaults
+    : null;
 
   const allowed = (allowed_keys && allowed_keys.length > 0)
     ? new Set(allowed_keys)
@@ -128,7 +133,6 @@ export function merge_column_config(stored, server_columns, allowed_keys) {
     return col.toggle !== false;  // server default: visible unless false
   };
 
-  const server_set = new Set(server_keys);
   const seen = new Set();
   const out = [];
 
@@ -146,32 +150,23 @@ export function merge_column_config(stored, server_columns, allowed_keys) {
     seen.add(entry.key);
   }
 
-  // 2: insert server keys that weren't in stored at their server-defined
-  // position, walking in server order. Each new key lands right after
-  // the nearest preceding server key already placed in `out` (or at the
-  // front if it has none), so a column the server slots mid-list — e.g.
-  // an interim / result-variable column inserted before "Result" — ends
-  // up in that slot instead of appended at the tail. Honor the server's
-  // default `toggle` so columns the server hides (e.g. opt-in detail
-  // columns) stay hidden until the user reveals them.
-  for (let i = 0; i < server_keys.length; i++) {
-    const key = server_keys[i];
-    if (seen.has(key)) continue;
-    if (!is_allowed(key)) continue;
-
-    // find the slot: just after the nearest preceding server key that
-    // already made it into `out`; default to the front when none does
-    let insert_at = 0;
-    for (let j = i - 1; j >= 0; j--) {
-      const idx = out.findIndex((entry) => entry.key === server_keys[j]);
-      if (idx !== -1) {
-        insert_at = idx + 1;
+  // 2: insert new server keys at their server slot, right after the
+  // nearest preceding server key that is already in the result. Keys are
+  // processed in server order, so a predecessor is always placed before
+  // its successor. Without a predecessor the key goes to the front.
+  server_keys.forEach((key, idx) => {
+    if (seen.has(key) || !is_allowed(key)) return;
+    let at = 0;
+    for (let i = idx - 1; i >= 0; i--) {
+      const pos = out.findIndex((e) => e.key === server_keys[i]);
+      if (pos > -1) {
+        at = pos + 1;
         break;
       }
     }
-    out.splice(insert_at, 0, { key, toggle: default_toggle_for(key) });
+    out.splice(at, 0, { key, toggle: default_toggle_for(key) });
     seen.add(key);
-  }
+  });
 
   return out;
 }

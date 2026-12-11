@@ -880,41 +880,11 @@ class ListingController extends React.Component
    * Internal — call sites should use the public get_columns* methods.
   ###
   _merged_column_config: ->
-    # Pass the full columns dict (not just the keys) so the merge
-    # helper can honor the server's default `toggle` for columns the
-    # user has never customised.  Skipping this caused every column
-    # to appear visible on first load, even ones the server marked
-    # `toggle: false` by default.
-    #
-    # Visibility filtering by review_state still happens later in
-    # get_visible_columns — every server-defined key stays in the
-    # merged config so downstream consumers (e.g. TableTransposedCell)
-    # can still look columns up by key.
+    # The order is passed as an ARRAY, because an object would reorder
+    # integer-like keys (e.g. an interim keyword "1"). The columns dict is
+    # passed separately and only used for the server default `toggle`.
     stored = read_column_config @get_storage_id()
-    return merge_column_config stored, @_columns_in_review_state_order()
-
-  ###*
-   * Live server columns, reordered to follow the active review_state's
-   * column order.
-   *
-   * `@state.columns` is keyed in server columns-dict order, where
-   * dynamically added columns (interim / result-variable fields) sit at
-   * the tail.  The authoritative display order lives in the
-   * review_state's `columns` list — the server slots those dynamic
-   * columns into their proper position there (e.g. right before
-   * "Result").  Feeding that order into `merge_column_config` is what
-   * lets newly-seen columns land in the right slot instead of the far
-   * right.  Columns not declared by the review_state are kept at the
-   * end (defensive) so no column definition is lost.
-  ###
-  _columns_in_review_state_order: ->
-    columns = @state.columns or {}
-    ordered = {}
-    for key in @get_allowed_column_keys()
-      ordered[key] = columns[key] if columns[key]?
-    for own key of columns
-      ordered[key] = columns[key] unless ordered[key]?
-    return ordered
+    return merge_column_config stored, @_ordered_column_keys(), null, @state.columns
 
   _persist_column_config: (config) ->
     write_column_config @get_storage_id(), config
@@ -950,10 +920,20 @@ class ListingController extends React.Component
     return columns
 
   ###*
-   * Keys defined server-side, regardless of customisation.
+   * Server column keys as an ARRAY in display order.
+   *
+   * The order is taken from the active review_state's `columns` list.
+   * Columns not declared there are appended (defensive), so no column
+   * definition is lost.  An array is used on purpose: plain objects
+   * reorder integer-like keys (e.g. an interim keyword "1").
   ###
-  get_columns_keys: ->
-    return Object.keys @state.columns
+  _ordered_column_keys: ->
+    columns = @state.columns or {}
+    keys = @get_allowed_column_keys().slice()
+    seen = new Set keys
+    for own key of columns when not seen.has key
+      keys.push key
+    return keys
 
   ###*
    * Return the order of all columns, taking the local column config
@@ -2102,7 +2082,7 @@ class ListingController extends React.Component
     if not current
       console.warn "No review_state with ID '#{id}' found"
       # return the default column keys
-      return {id: "default", columns: @get_columns_keys()}
+      return {id: "default", columns: Object.keys(@state.columns or {})}
 
     return current
 
