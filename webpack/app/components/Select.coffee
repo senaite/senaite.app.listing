@@ -167,12 +167,27 @@ class Select extends React.Component
       @props.save_editable_field uid, name, value, @props.item
 
   ###*
+   * Returns the options to render
+   *
+   * A required field that already holds one of its options cannot be
+   * emptied, so the empty option is dropped there. It is kept while the
+   * current value is empty or unknown, because the field needs an option to
+   * show for it.
+  ###
+  get_visible_options: ->
+    options = @get_options()
+    return options unless @props.required_column
+    return options unless @is_predefined_value(@state.value)
+    return options unless @state.value
+    return options.filter (option) => not @is_placeholder_option(option)
+
+  ###*
    * Select options builder
    * @param options {array} list of option objects, e.g.:
    *                        {"ResultText": ..., "ResultValue": ...}
   ###
   build_options: ->
-    @props.options.map (option, index) =>
+    @get_visible_options().map (option, index) =>
       value = option.ResultValue
       title = option.ResultText
       className = null
