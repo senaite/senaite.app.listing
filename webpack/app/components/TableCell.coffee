@@ -105,13 +105,19 @@ class TableCell extends React.Component
     return column_key in disabled
 
   is_required: ->
+    # make the field conditionally required if the row is selected
+    return @is_required_column() and @props.selected
+
+  ###*
+   * Whether the column is required for this item, no matter if the row is
+   * selected. `is_required` only holds while the row is selected, because the
+   * browser validates the field on form submit.
+  ###
+  is_required_column: ->
     column_key = @get_column_key()
     item = @get_item()
     required_fields = item.required or []
-    required = column_key in required_fields
-    # make the field conditionally required if the row is selected
-    selected = @props.selected
-    return required and selected
+    return column_key in required_fields
 
   get_name: ->
     uid = @get_uid()
@@ -742,6 +748,7 @@ class TableCell extends React.Component
         disabled={disabled}
         selected={selected}
         required={required}
+        required_column={@is_required_column()}
         options={options}
         className={css_class}
         update_editable_field={@props.update_editable_field}
