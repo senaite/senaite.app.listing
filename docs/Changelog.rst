@@ -1,7 +1,7 @@
 2.7.0 (unreleased)
 ------------------
 
-- #190 Do not let the placeholder of a required select be chosen
+- #190 Do not offer the placeholder of a required select as a choice
 - #188 Fix remarks of rows with a remark text can not be collapsed
 - #186 Add placeholders to interim result variable controls
 - #187 Load with three cells of the SENAITE logo hexagon
