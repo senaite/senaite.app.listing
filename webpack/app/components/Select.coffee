@@ -186,7 +186,7 @@ class Select extends React.Component
       # A required field cannot be emptied, so the placeholder is not a
       # choice there. Native select controls ignore the colour that greys
       # it out, which makes it look like a regular option.
-      disabled = placeholder and @props.required
+      disabled = placeholder and @props.required_column
       <option key={"#{@props.name}-#{value || index}"}
               title={description}
               className={className}
