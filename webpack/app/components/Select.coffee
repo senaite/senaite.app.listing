@@ -176,15 +176,21 @@ class Select extends React.Component
       value = option.ResultValue
       title = option.ResultText
       className = null
+      placeholder = @is_placeholder_option(option)
       # Native select controls do not support the placeholder attribute. Use
       # the existing empty option as its visible equivalent instead.
-      if @is_placeholder_option(option)
+      if placeholder
         title = @props.placeholder
         className = "placeholder-option"
       description = option.ResultDescription
+      # A required field cannot be emptied, so the placeholder is not a
+      # choice there. Native select controls ignore the colour that greys
+      # it out, which makes it look like a regular option.
+      disabled = placeholder and @props.required
       <option key={"#{@props.name}-#{value || index}"}
               title={description}
               className={className}
+              disabled={disabled}
               value={value}>
         {title}
       </option>
