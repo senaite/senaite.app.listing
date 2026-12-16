@@ -688,10 +688,8 @@ class ListingView(AjaxListingView):
             if not filter_value:
                 continue
 
-            # senaite.core indexers normalize string values via
-            # safe_unicode, so catalog index keys are unicode. Match
-            # that here to keep BTree comparisons type-aligned and
-            # avoid implicit ascii decodes on Py2.
+            # work on unicode here, the value is coerced to the string
+            # type of the index right before it goes into the query
             filter_value = api.safe_unicode(filter_value)
 
             # Get the column definition
@@ -751,20 +749,20 @@ class ListingView(AjaxListingView):
                 query[index_name] = bool_value
             elif index_type == "FieldIndex":
                 # Field indexes: try exact match
-                query[index_name] = filter_value
+                query[index_name] = self.to_index_key(index, filter_value)
             elif index_type == "KeywordIndex":
                 # Keyword indexes: support multiple comma-separated values.
                 # When more than one is given every keyword must be present
                 # (AND), which lets the user narrow down by several values.
-                values = [v.strip() for v in filter_value.split(",")
-                          if v.strip()]
+                values = [self.to_index_key(index, v.strip())
+                          for v in filter_value.split(",") if v.strip()]
                 if len(values) > 1:
                     query[index_name] = {"query": values, "operator": "and"}
                 else:
-                    query[index_name] = filter_value
+                    query[index_name] = values[0]
             else:
                 # Default: try exact match to be safe
-                query[index_name] = filter_value
+                query[index_name] = self.to_index_key(index, filter_value)
 
             logger.info(
                 u"ListingView::apply_column_filters: Applied filter "
@@ -772,6 +770,29 @@ class ListingView(AjaxListingView):
                 index_name, filter_value, index_type)
 
         return query
+
+    def to_index_key(self, index, value):
+        """Return the value in the string type the index keys have
+
+        The keys of a FieldIndex or KeywordIndex are whatever the indexed
+        attribute returned: a byte string for an Archetypes field, unicode
+        for a Dexterity one. Comparing the two types inside a BTree makes
+        Python 2 decode the byte string as ascii, which raises as soon as one
+        of the keys on the way holds an umlaut.
+
+        :param index: The index the value is queried against
+        :param value: The filter value
+        :returns: The value as the index stores its keys
+        """
+        keys = getattr(index, "_index", None)
+        if not keys:
+            return value
+        sample = keys.minKey()
+        if isinstance(sample, six.binary_type):
+            return api.to_utf8(value)
+        if isinstance(sample, six.text_type):
+            return api.safe_unicode(value)
+        return value
 
     def make_regex_for(self, searchterm, ignorecase=True):
         """Make a regular expression for the given searchterm
