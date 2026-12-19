@@ -1,7 +1,7 @@
 2.7.0 (unreleased)
 ------------------
 
-- #191 Match the string type of the index keys when filtering a column
+- #191 Query a text index with unicode when filtering a column
 - #188 Fix remarks of rows with a remark text can not be collapsed
 - #186 Add placeholders to interim result variable controls
 - #187 Load with three cells of the SENAITE logo hexagon

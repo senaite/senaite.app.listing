@@ -749,20 +749,23 @@ class ListingView(AjaxListingView):
                 query[index_name] = bool_value
             elif index_type == "FieldIndex":
                 # Field indexes: try exact match
-                query[index_name] = self.to_index_key(index, filter_value)
+                query[index_name] = self.to_index_key(filter_value)
             elif index_type == "KeywordIndex":
                 # Keyword indexes: support multiple comma-separated values.
                 # When more than one is given every keyword must be present
                 # (AND), which lets the user narrow down by several values.
-                values = [self.to_index_key(index, v.strip())
+                values = [self.to_index_key(v.strip())
                           for v in filter_value.split(",") if v.strip()]
+                if not values:
+                    # The filter held only commas or blanks
+                    continue
                 if len(values) > 1:
                     query[index_name] = {"query": values, "operator": "and"}
                 else:
                     query[index_name] = values[0]
             else:
                 # Default: try exact match to be safe
-                query[index_name] = self.to_index_key(index, filter_value)
+                query[index_name] = self.to_index_key(filter_value)
 
             logger.info(
                 u"ListingView::apply_column_filters: Applied filter "
@@ -771,28 +774,23 @@ class ListingView(AjaxListingView):
 
         return query
 
-    def to_index_key(self, index, value):
-        """Return the value in the string type the index keys have
+    def to_index_key(self, value):
+        """Return the value as unicode, the type the index keys have
 
-        The keys of a FieldIndex or KeywordIndex are whatever the indexed
-        attribute returned: a byte string for an Archetypes field, unicode
-        for a Dexterity one. Comparing the two types inside a BTree makes
-        Python 2 decode the byte string as ascii, which raises as soon as one
-        of the keys on the way holds an umlaut.
+        Comparing a byte string with unicode inside a BTree makes Python 2
+        decode the byte string as ascii, which raises as soon as one of the
+        keys on the way holds an umlaut. The keys of a text index are
+        unicode, senaite.core hands them nothing else and rewrites the ones
+        that were byte strings, so a query has to be unicode too.
 
-        :param index: The index the value is queried against
+        Reading the type off the index instead does not hold: the smallest
+        key is a sample of one, and in an index that holds both types it
+        answers for the minority.
+
         :param value: The filter value
-        :returns: The value as the index stores its keys
+        :returns: The value as unicode
         """
-        keys = getattr(index, "_index", None)
-        if not keys:
-            return value
-        sample = keys.minKey()
-        if isinstance(sample, six.binary_type):
-            return api.to_utf8(value)
-        if isinstance(sample, six.text_type):
-            return api.safe_unicode(value)
-        return value
+        return api.safe_unicode(value)
 
     def make_regex_for(self, searchterm, ignorecase=True):
         """Make a regular expression for the given searchterm
