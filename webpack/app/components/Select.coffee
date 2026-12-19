@@ -222,10 +222,22 @@ class Select extends React.Component
    * the empty option shows the placeholder
   ###
   shows_placeholder: ->
-    return no if "" + (@state.value ? "")
+    return no if @get_select_value()
     for option in @get_options()
       return yes if @is_placeholder_option(option)
     return no
+
+  ###*
+   * Returns the value the select control is set to
+   *
+   * A value that is none of the options would make the browser select the
+   * first option on its own, e.g. the first analyst of the list for a
+   * worksheet whose analyst lost the lab role. The empty value selects the
+   * placeholder instead, and a required field stays blocked.
+  ###
+  get_select_value: ->
+    return @state.value if @is_predefined_value(@state.value)
+    return ""
 
   render: ->
     show_other = @is_manual_entry_value(@state.value)
@@ -240,7 +252,7 @@ class Select extends React.Component
       <select key={@props.name}
               uid={@props.uid}
               name={@props.name}
-              value={@state.value}
+              value={@get_select_value()}
               column_key={@props.column_key}
               title={@props.help or @props.title}
               disabled={@props.disabled}
