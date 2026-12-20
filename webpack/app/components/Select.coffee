@@ -167,24 +167,45 @@ class Select extends React.Component
       @props.save_editable_field uid, name, value, @props.item
 
   ###*
+   * Returns the options to render
+   *
+   * A required field that already holds one of its options cannot be
+   * emptied, so the empty option is dropped there. It is kept while the
+   * current value is empty or unknown, because the field needs an option to
+   * show for it.
+  ###
+  get_visible_options: ->
+    options = @get_options()
+    return options unless @props.required_column
+    return options unless @is_predefined_value(@state.value)
+    return options unless @state.value
+    return options.filter (option) => not @is_placeholder_option(option)
+
+  ###*
    * Select options builder
    * @param options {array} list of option objects, e.g.:
    *                        {"ResultText": ..., "ResultValue": ...}
   ###
   build_options: ->
-    @props.options.map (option, index) =>
+    @get_visible_options().map (option, index) =>
       value = option.ResultValue
       title = option.ResultText
       className = null
+      placeholder = @is_placeholder_option(option)
       # Native select controls do not support the placeholder attribute. Use
       # the existing empty option as its visible equivalent instead.
-      if @is_placeholder_option(option)
+      if placeholder
         title = @props.placeholder
         className = "placeholder-option"
       description = option.ResultDescription
+      # A required field cannot be emptied, so the placeholder is not a
+      # choice there. Native select controls ignore the colour that greys
+      # it out, which makes it look like a regular option.
+      disabled = placeholder and @props.required_column
       <option key={"#{@props.name}-#{value || index}"}
               title={description}
               className={className}
+              disabled={disabled}
               value={value}>
         {title}
       </option>
@@ -201,10 +222,22 @@ class Select extends React.Component
    * the empty option shows the placeholder
   ###
   shows_placeholder: ->
-    return no if "" + (@state.value ? "")
+    return no if @get_select_value()
     for option in @get_options()
       return yes if @is_placeholder_option(option)
     return no
+
+  ###*
+   * Returns the value the select control is set to
+   *
+   * A value that is none of the options would make the browser select the
+   * first option on its own, e.g. the first analyst of the list for a
+   * worksheet whose analyst lost the lab role. The empty value selects the
+   * placeholder instead, and a required field stays blocked.
+  ###
+  get_select_value: ->
+    return @state.value if @is_predefined_value(@state.value)
+    return ""
 
   render: ->
     show_other = @is_manual_entry_value(@state.value)
@@ -219,7 +252,7 @@ class Select extends React.Component
       <select key={@props.name}
               uid={@props.uid}
               name={@props.name}
-              value={@state.value}
+              value={@get_select_value()}
               column_key={@props.column_key}
               title={@props.help or @props.title}
               disabled={@props.disabled}
