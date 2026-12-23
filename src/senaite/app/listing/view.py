@@ -907,6 +907,16 @@ class ListingView(AjaxListingView):
             return brains[idxfrom:self.pagesize + idxfrom]
         return brains[:self.pagesize]
 
+    def is_overridden(self, name):
+        """Checks if a subclass provides its own version of the method
+
+        :param name: Name of a method of the listing view
+        :returns: True if the method does not come from `ListingView`
+        """
+        own = six.get_unbound_function(getattr(type(self), name))
+        base = six.get_unbound_function(getattr(ListingView, name))
+        return own is not base
+
     def get_search_index(self, catalog):
         """Returns the searchable text index to use
 
@@ -929,19 +939,14 @@ class ListingView(AjaxListingView):
 
         return index
 
-    def search(self, searchterm="", ignorecase=True):
-        """Search the catalog tool
+    def search_catalog(self, searchterm="", ignorecase=True, **kw):
+        """Query the catalog of the listing
 
-        :param searchterm: The searchterm for the regular expression
+        :param searchterm: The searchterm of the listing
         :param ignorecase: Flag to compile with re.IGNORECASE
-        :returns: List of catalog brains
+        :param kw: Additional parameters for the catalog query
+        :returns: Catalog results
         """
-
-        # TODO Append start and pagesize to return just that slice of results
-
-        # start the timer for performance checks
-        start = time.time()
-
         searchterm = to_searchable_text_qs(searchterm)
         logger.debug(u"ListingView::search:searchterm='{}'".format(searchterm))
 
@@ -949,31 +954,48 @@ class ListingView(AjaxListingView):
         logger.info(u"ListingView::search: Prepare catalog query for '{}'"
                     .format(self.catalog))
         query = self.get_catalog_query(searchterm=searchterm)
+        query.update(kw)
 
         # search the catalog
         catalog = api.get_tool(self.catalog)
 
-        # get the searchable text index for this type
-        search_index = self.get_search_index(catalog)
-
         # return the unfiltered catalog results if no searchterm
         if not searchterm:
-            brains = catalog(query)
+            return catalog(query)
+
+        # Always expand all categories if we have a searchterm
+        self.expand_all_categories = True
 
         # check if there is a searchable text index in the catalog
-        elif search_index:
-            # Always expand all categories if we have a searchterm
-            self.expand_all_categories = True
-            brains = self.text_index_search(
+        search_index = self.get_search_index(catalog)
+        if search_index:
+            return self.text_index_search(
                 catalog, search_index, query, searchterm)
 
-        else:
-            self.expand_all_categories = True
-            brains = self.metadata_search(
-                catalog, query, searchterm, ignorecase)
+        return self.metadata_search(catalog, query, searchterm, ignorecase)
 
-        # Filter manually?
-        brains = filter(lambda brain: self.isItemAllowed(brain), brains)
+    def search(self, searchterm="", ignorecase=True, **kw):
+        """Search the catalog tool
+
+        :param searchterm: The searchterm for the regular expression
+        :param ignorecase: Flag to compile with re.IGNORECASE
+        :param kw: Additional parameters for the catalog query
+        :returns: Catalog brains, loaded when they are accessed
+        """
+        # start the timer for performance checks
+        start = time.time()
+
+        # The catalog sorts all results and not only those of the current
+        # page (`b_start` and `b_size`): it orders results with the same
+        # sort value differently for each page then, and the pages do not
+        # add up to the full result anymore.
+        brains = self.search_catalog(
+            searchterm, ignorecase=ignorecase, **kw)
+
+        # Filter manually? This loads all results, not only those of the
+        # current page.
+        if self.is_overridden("isItemAllowed"):
+            brains = filter(self.isItemAllowed, brains)
 
         # Sort manually?
         if self.manual_sort_on:
