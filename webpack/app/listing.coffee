@@ -424,7 +424,15 @@ class ListingController extends React.Component
     # turn loader on
     @toggle_loader on
 
-    fetch(url, { method: "GET" })
+    # send the CSRF token: plone.protect discards the changes of a request
+    # without it, whatever its method is
+    init =
+      method: "GET"
+      headers:
+        "X-CSRF-TOKEN": @api.get_csrf_token()
+      credentials: "include"
+
+    fetch(url, init)
       .then (response) ->
         return response.json()
       .then (json) ->
@@ -1598,9 +1606,12 @@ class ListingController extends React.Component
       content = el.find(".modal-content")
       @showLoader(content)
 
-      # process form submit
+      # process form submit, with the CSRF token: plone.protect discards the
+      # changes of a request without it
       fetch form.action,
         method: "POST",
+        headers:
+          "X-CSRF-TOKEN": @api.get_csrf_token()
         body: new FormData(form)
       .then (response) =>
         if not response.ok

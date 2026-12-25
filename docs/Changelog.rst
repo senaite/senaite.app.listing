@@ -1,6 +1,7 @@
 2.7.0 (unreleased)
 ------------------
 
+- #192 Send the CSRF token with the action links and modal forms
 - #190 Do not offer the placeholder of a required select as a choice
 - #188 Fix remarks of rows with a remark text can not be collapsed
 - #186 Add placeholders to interim result variable controls
