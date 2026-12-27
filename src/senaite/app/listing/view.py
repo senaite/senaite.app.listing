@@ -688,8 +688,10 @@ class ListingView(AjaxListingView):
             if not filter_value:
                 continue
 
-            # work on unicode here, the value is coerced to the string
-            # type of the index right before it goes into the query
+            # senaite.core indexers normalize string values via
+            # safe_unicode, so catalog index keys are unicode. Match
+            # that here to keep BTree comparisons type-aligned and
+            # avoid implicit ascii decodes on Py2.
             filter_value = api.safe_unicode(filter_value)
 
             # Get the column definition
@@ -749,13 +751,13 @@ class ListingView(AjaxListingView):
                 query[index_name] = bool_value
             elif index_type == "FieldIndex":
                 # Field indexes: try exact match
-                query[index_name] = self.to_index_key(filter_value)
+                query[index_name] = filter_value
             elif index_type == "KeywordIndex":
                 # Keyword indexes: support multiple comma-separated values.
                 # When more than one is given every keyword must be present
                 # (AND), which lets the user narrow down by several values.
-                values = [self.to_index_key(v.strip())
-                          for v in filter_value.split(",") if v.strip()]
+                values = [v.strip() for v in filter_value.split(",")
+                          if v.strip()]
                 if not values:
                     # The filter held only commas or blanks
                     continue
@@ -765,7 +767,7 @@ class ListingView(AjaxListingView):
                     query[index_name] = values[0]
             else:
                 # Default: try exact match to be safe
-                query[index_name] = self.to_index_key(filter_value)
+                query[index_name] = filter_value
 
             logger.info(
                 u"ListingView::apply_column_filters: Applied filter "
@@ -773,24 +775,6 @@ class ListingView(AjaxListingView):
                 index_name, filter_value, index_type)
 
         return query
-
-    def to_index_key(self, value):
-        """Return the value as unicode, the type the index keys have
-
-        Comparing a byte string with unicode inside a BTree makes Python 2
-        decode the byte string as ascii, which raises as soon as one of the
-        keys on the way holds an umlaut. The keys of a text index are
-        unicode, senaite.core hands them nothing else and rewrites the ones
-        that were byte strings, so a query has to be unicode too.
-
-        Reading the type off the index instead does not hold: the smallest
-        key is a sample of one, and in an index that holds both types it
-        answers for the minority.
-
-        :param value: The filter value
-        :returns: The value as unicode
-        """
-        return api.safe_unicode(value)
 
     def make_regex_for(self, searchterm, ignorecase=True):
         """Make a regular expression for the given searchterm
