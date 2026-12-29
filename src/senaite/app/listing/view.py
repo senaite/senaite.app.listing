@@ -758,10 +758,13 @@ class ListingView(AjaxListingView):
                 # (AND), which lets the user narrow down by several values.
                 values = [v.strip() for v in filter_value.split(",")
                           if v.strip()]
+                if not values:
+                    # The filter held only commas or blanks
+                    continue
                 if len(values) > 1:
                     query[index_name] = {"query": values, "operator": "and"}
                 else:
-                    query[index_name] = filter_value
+                    query[index_name] = values[0]
             else:
                 # Default: try exact match to be safe
                 query[index_name] = filter_value
