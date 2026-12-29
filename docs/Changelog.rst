@@ -1,6 +1,7 @@
 2.7.0 (unreleased)
 ------------------
 
+- #193 Load only the results of the current page in listings
 - #192 Send the CSRF token with the action links and modal forms
 - #191 Ignore blank values when filtering a column by keywords
 - #190 Do not offer the placeholder of a required select as a choice
