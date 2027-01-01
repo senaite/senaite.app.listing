@@ -23,8 +23,10 @@ import inspect
 import json
 
 import six
+from AccessControl.Permissions import view as View
 from bika.lims import api
 from bika.lims import senaiteMessageFactory as _
+from bika.lims.api.security import check_permission
 from bika.lims.browser import BrowserView
 from plone.memoize import view
 from Products.Archetypes.event import ObjectEditedEvent
@@ -369,6 +371,17 @@ class AjaxListingView(BrowserView):
                          self.columns.items())
         return map(lambda item: item[0], columns)
 
+    def can_view(self, uid):
+        """Checks if the current user is allowed to view the object
+
+        :param uid: UID of the object
+        :returns: True if the object exists and the user is allowed to view it
+        """
+        obj = api.get_object_by_uid(uid, default=None)
+        if obj is None:
+            return False
+        return check_permission(View, obj)
+
     def set_field(self, obj, name, value):
         """Set the value
 
@@ -588,6 +601,10 @@ class AjaxListingView(BrowserView):
         chained_uids = payload.get("chained_uids")
         transition = payload.get("transition")
 
+        if not all(map(self.can_view, uids)):
+            return self.json_message(
+                "Not allowed to transition these objects", status=403)
+
         errors = {}
         redirects = {}
         affected_uids = set(uids)
@@ -661,6 +678,11 @@ class AjaxListingView(BrowserView):
                                      .format(", ".join(required)), status=400)
 
         save_queue = payload.get("save_queue")
+
+        # refuse the whole queue before anything is saved
+        if not all(map(self.can_view, save_queue.keys())):
+            return self.json_message(
+                "Not allowed to update these objects", status=403)
 
         updated_objects = set()
         for uid, data in save_queue.iteritems():
