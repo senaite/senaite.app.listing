@@ -1,6 +1,7 @@
 2.7.0 (unreleased)
 ------------------
 
+- #194 Update and transition only the objects the user is allowed to view
 - #192 Send the CSRF token with the action links and modal forms
 - #191 Ignore blank values when filtering a column by keywords
 - #190 Do not offer the placeholder of a required select as a choice
